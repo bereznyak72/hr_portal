@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>HR-портал</title>
+    <style>
+        :root {
+            --bg: #f8f9fa;
+            --surface: #ffffff;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --success: #16a34a;
+            --text: #1f2937;
+            --text-muted: #6b7280;
+            --border: #e5e7eb;
+            --radius: 8px;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+        h1 { margin: 0 0 8px; font-size: 1.75rem; font-weight: 600; }
+        h2 { margin: 0 0 16px; font-size: 1.25rem; font-weight: 600; }
+        h3 { margin: 0 0 12px; font-size: 1rem; font-weight: 500; }
+        .section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        input, textarea, select {
+            display: block;
+            width: 100%;
+            max-width: 420px;
+            padding: 10px 12px;
+            margin: 6px 0 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            background: #fff;
+        }
+        textarea { max-width: 100%; min-height: 90px; resize: vertical; }
+        button {
+            padding: 8px 14px;
+            margin: 4px 6px 4px 0;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            background: var(--primary);
+            color: white;
+        }
+        button:hover { background: var(--primary-hover); }
+        button.danger { background: var(--danger); }
+        button.danger:hover { background: var(--danger-hover); }
+        button.success { background: var(--success); }
+        button.success:hover { filter: brightness(0.95); }
+        button.secondary { background: #6b7280; }
+        button.secondary:hover { background: #4b5563; }
+        .error { color: var(--danger); }
+        .success { color: var(--success); }
+        .card {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 14px;
+            margin: 10px 0;
+            background: #fafafa;
+        }
+        .card b { font-weight: 600; }
+        .meta { color: var(--text-muted); font-size: 13px; }
+        .actions { margin-top: 10px; }
+        #messages {
+            max-height: 200px;
+            overflow-y: auto;
+            background: #f3f4f6;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .status-pending { color: #d97706; font-weight: 600; }
+        .status-reviewed { color: #2563eb; font-weight: 600; }
+        .status-accepted { color: #16a34a; font-weight: 600; }
+        .status-rejected { color: #dc2626; font-weight: 600; }
+        .hidden { display: none !important; }
+        #edit-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1000;
+            width: 480px;
+            max-width: 90vw;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+        }
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 999;
+        }
+        .overlay.hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>HR-портал</h1>
+        <p style="color:var(--text-muted); margin-top:0;">Система автоматизации найма</p>
+
+        <div id="auth-section" class="section">
+            <h2>Вход и регистрация</h2>
+            <div>
+                <h3>Регистрация кандидата</h3>
+                <input id="reg-email" type="email" placeholder="Email">
+                <input id="reg-password" type="password" placeholder="Пароль (минимум 6 символов)">
+                <button onclick="register()">Зарегистрироваться</button>
+            </div>
+            <div style="margin-top:20px;">
+                <h3>Вход</h3>
+                <input id="login-email" type="email" placeholder="Email">
+                <input id="login-password" type="password" placeholder="Пароль">
+                <button onclick="login()">Войти</button>
+            </div>
+            <p id="auth-message"></p>
+            <p id="user-info"></p>
+            <button onclick="logout()" class="hidden secondary" id="logout-btn">Выйти</button>
+        </div>
+
+        <div id="admin-section" class="section hidden">
+            <h2>Админ-панель</h2>
+            <h3>Создать HR-аккаунт</h3>
+            <input id="hr-email" type="email" placeholder="Email HR">
+            <input id="hr-password" type="password" placeholder="Пароль">
+            <button onclick="createHR()">Создать HR</button>
+            <button onclick="loadHRs()" class="secondary">Обновить список</button>
+            <div id="hrs-list"></div>
+        </div>
+
+        <div id="hr-section" class="section hidden">
+            <h2>Панель HR</h2>
+            <h3>Новая вакансия</h3>
+            <input id="vac-title" placeholder="Название">
+            <textarea id="vac-desc" placeholder="Описание"></textarea>
+            <button onclick="createVacancy()">Создать</button>
+            <button onclick="loadMyVacancies()" class="secondary">Мои вакансии</button>
+            <div id="my-vacancies"></div>
+        </div>
+
+        <div id="candidate-section" class="section hidden">
+            <h2>Панель кандидата</h2>
+            <button onclick="loadVacancies()">Список вакансий</button>
+            <div id="vacancies-list"></div>
+            <h3 style="margin-top:24px;">Мои отклики</h3>
+            <button onclick="loadMyApplications()" class="secondary">Обновить</button>
+            <div id="my-apps"></div>
+        </div>
+
+        <div class="section">
+            <h2>Уведомления</h2>
+            <div id="messages"></div>
+            <p class="meta">WebSocket: <span id="ws-status">Не подключено</span></p>
+        </div>
+    </div>
+
+    <div id="overlay" class="overlay hidden" onclick="closeEditModal()"></div>
+    <div id="edit-modal" class="section hidden">
+        <h3>Редактировать вакансию</h3>
+        <input id="edit-id" type="hidden">
+        <input id="edit-title" placeholder="Название">
+        <textarea id="edit-desc" placeholder="Описание"></textarea>
+        <button onclick="saveVacancy()">Сохранить</button>
+        <button onclick="closeEditModal()" class="secondary">Отмена</button>
+    </div>
+
+    <script>
+        let token = localStorage.getItem('token');
+        let user = null;
+        let ws = null;
+
+        async function api(path, method = 'GET', body = null) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            const opts = { method, headers };
+            if (body) opts.body = JSON.stringify(body);
+            const res = await fetch(path, opts);
+            if (res.status === 401) logout();
+            return res;
+        }
+
+        async function register() {
+            const email = document.getElementById('reg-email').value.trim();
+            const password = document.getElementById('reg-password').value;
+            if (!email || password.length < 6) {
+                document.getElementById('auth-message').innerHTML = '<span class="error">Заполните email и пароль (мин. 6 символов)</span>';
+                return;
+            }
+            const res = await api('/auth/register', 'POST', { email, password });
+            const data = await res.json();
+            document.getElementById('auth-message').innerHTML = res.ok
+                ? '<span class="success">Зарегистрирован. Теперь войдите.</span>'
+                : `<span class="error">${data.detail}</span>`;
+        }
+
+        async function login() {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const form = new URLSearchParams();
+            form.append('username', email);
+            form.append('password', password);
+            const res = await fetch('/auth/login', { method: 'POST', body: form });
+            const data = await res.json();
+            if (res.ok) {
+                token = data.access_token;
+                localStorage.setItem('token', token);
+                await loadMe();
+            } else {
+                document.getElementById('auth-message').innerHTML = `<span class="error">${data.detail || 'Ошибка входа'}</span>`;
+            }
+        }
+
+        async function loadMe() {
+            const res = await api('/auth/me');
+            if (res.ok) {
+                user = await res.json();
+                document.getElementById('user-info').innerHTML = `Вы вошли как <b>${user.email}</b> · ${user.role}`;
+                document.getElementById('logout-btn').classList.remove('hidden');
+                showSections();
+                connectWS();
+                if (user.role === 'hr') loadMyVacancies();
+                if (user.role === 'candidate') { loadVacancies(); loadMyApplications(); }
+                if (user.role === 'admin') loadHRs();
+            }
+        }
+
+        function showSections() {
+            document.getElementById('admin-section').classList.toggle('hidden', user.role !== 'admin');
+            document.getElementById('hr-section').classList.toggle('hidden', user.role !== 'hr');
+            document.getElementById('candidate-section').classList.toggle('hidden', user.role !== 'candidate');
+        }
+
+        function logout() {
+            token = null;
+            user = null;
+            localStorage.removeItem('token');
+            document.getElementById('user-info').innerHTML = '';
+            document.getElementById('logout-btn').classList.add('hidden');
+            ['admin-section', 'hr-section', 'candidate-section'].forEach(id =>
+                document.getElementById(id).classList.add('hidden'));
+            if (ws) ws.close();
+            document.getElementById('ws-status').textContent = 'Отключено';
+        }
+
+        async function createHR() {
+            const email = document.getElementById('hr-email').value.trim();
+            const password = document.getElementById('hr-password').value;
+            if (!email || password.length < 6) { alert('Заполните email и пароль (мин. 6)'); return; }
+            const res = await api('/admin/hr', 'POST', { email, password });
+            const data = await res.json();
+            alert(res.ok ? 'HR создан' : (data.detail || 'Ошибка'));
+            if (res.ok) loadHRs();
+        }
+
+        async function loadHRs() {
+            const res = await api('/admin/hrs');
+            if (!res.ok) return;
+            const hrs = await res.json();
+            document.getElementById('hrs-list').innerHTML = hrs.length
+                ? hrs.map(h => `<div class="card">${h.email} <span class="meta">(id ${h.id})</span></div>`).join('')
+                : '<p class="meta">Нет HR-аккаунтов</p>';
+        }
+
+        async function createVacancy() {
+            const title = document.getElementById('vac-title').value.trim();
+            const description = document.getElementById('vac-desc').value.trim();
+            if (!title || !description) { alert('Заполните название и описание'); return; }
+            const res = await api('/vacancies/', 'POST', { title, description });
+            const data = await res.json();
+            if (res.ok) {
+                document.getElementById('vac-title').value = '';
+                document.getElementById('vac-desc').value = '';
+                loadMyVacancies();
+            } else {
+                alert(data.detail || 'Ошибка');
+            }
+        }
+
+        async function loadMyVacancies() {
+            const res = await api('/vacancies/my');
+            if (!res.ok) return;
+            const vacs = await res.json();
+            document.getElementById('my-vacancies').innerHTML = vacs.length ? vacs.map(v => `
+                <div class="card">
+                    <b>${escapeHtml(v.title)}</b> <span class="meta">#${v.id}</span><br>
+                    <div style="margin:6px 0;">${escapeHtml(v.description)}</div>
+                    <div class="meta">${new Date(v.created_at).toLocaleString()}</div>
+                    <div class="actions">
+                        <button onclick="loadApps(${v.id}, '${escapeJs(v.title)}')">Отклики</button>
+                        <button class="secondary" onclick="openEditModal(${v.id}, '${escapeJs(v.title)}', \`${escapeJs(v.description)}\`)">Редактировать</button>
+                        <button class="danger" onclick="deleteVacancy(${v.id})">Удалить</button>
+                    </div>
+                    <div id="apps-${v.id}"></div>
+                </div>
+            `).join('') : '<p class="meta">Вакансий пока нет</p>';
+        }
+
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
+        }
+        function escapeJs(s) {
+            return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/`/g, '\\`').replace(/\n/g, '\\n');
+        }
+
+        async function deleteVacancy(id) {
+            if (!confirm('Удалить вакансию и все связанные отклики?')) return;
+            const res = await api(`/vacancies/${id}`, 'DELETE');
+            if (res.ok || res.status === 204) {
+                loadMyVacancies();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.detail || 'Ошибка удаления');
+            }
+        }
+
+        function openEditModal(id, title, desc) {
+            document.getElementById('edit-id').value = id;
+            document.getElementById('edit-title').value = title;
+            document.getElementById('edit-desc').value = desc;
+            document.getElementById('edit-modal').classList.remove('hidden');
+            document.getElementById('overlay').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+            document.getElementById('overlay').classList.add('hidden');
+        }
+
+        async function saveVacancy() {
+            const id = document.getElementById('edit-id').value;
+            const title = document.getElementById('edit-title').value.trim();
+            const description = document.getElementById('edit-desc').value.trim();
+            if (!title || !description) { alert('Заполните поля'); return; }
+            const res = await api(`/vacancies/${id}`, 'PUT', { title, description });
+            if (res.ok) {
+                closeEditModal();
+                loadMyVacancies();
+            } else {
+                const data = await res.json();
+                alert(data.detail || 'Ошибка');
+            }
+        }
+
+        async function loadApps(vacId, title) {
+            const res = await api(`/applications/vacancy/${vacId}`);
+            if (!res.ok) return;
+            const apps = await res.json();
+            const container = document.getElementById(`apps-${vacId}`);
+            if (!apps.length) {
+                container.innerHTML = '<p class="meta">Откликов нет</p>';
+                return;
+            }
+            container.innerHTML = `<div style="margin-top:12px;"><b>Отклики</b></div>` + apps.map(a => `
+                <div class="card" style="margin-top:8px;">
+                    Кандидат #${a.candidate_id} · 
+                    <span class="status-${a.status}">${a.status}</span><br>
+                    <select id="status-${a.id}" style="max-width:180px; display:inline-block; margin-right:8px;">
+                        <option value="pending" ${a.status==='pending'?'selected':''}>pending</option>
+                        <option value="reviewed" ${a.status==='reviewed'?'selected':''}>reviewed</option>
+                        <option value="accepted" ${a.status==='accepted'?'selected':''}>accepted</option>
+                        <option value="rejected" ${a.status==='rejected'?'selected':''}>rejected</option>
+                    </select>
+                    <button onclick="changeStatus(${a.id})">Изменить</button>
+                </div>
+            `).join('');
+        }
+
+        async function changeStatus(appId) {
+            const status = document.getElementById(`status-${appId}`).value;
+            const res = await api(`/applications/${appId}/status`, 'PUT', { status });
+            if (!res.ok) {
+                const data = await res.json();
+                alert(data.detail || 'Ошибка');
+            }
+        }
+
+        async function loadVacancies() {
+            const res = await api('/vacancies/');
+            if (!res.ok) return;
+            const vacs = await res.json();
+            document.getElementById('vacancies-list').innerHTML = vacs.length ? vacs.map(v => `
+                <div class="card">
+                    <b>${escapeHtml(v.title)}</b> <span class="meta">#${v.id}</span><br>
+                    <div style="margin:6px 0;">${escapeHtml(v.description)}</div>
+                    <div class="meta">${new Date(v.created_at).toLocaleString()}</div>
+                    <div class="actions">
+                        <button class="success" onclick="apply(${v.id})">Откликнуться</button>
+                    </div>
+                </div>
+            `).join('') : '<p class="meta">Вакансий пока нет</p>';
+        }
+
+        async function apply(vacId) {
+            const res = await api(`/applications/apply/${vacId}`, 'POST');
+            const data = await res.json();
+            if (res.ok) {
+                loadMyApplications();
+            } else {
+                alert(data.detail || 'Ошибка');
+            }
+        }
+
+        async function loadMyApplications() {
+            const res = await api('/applications/my');
+            if (!res.ok) return;
+            const apps = await res.json();
+            document.getElementById('my-apps').innerHTML = apps.length ? apps.map(a => `
+                <div class="card">
+                    Вакансия #${a.vacancy_id} · <span class="status-${a.status}">${a.status}</span><br>
+                    <span class="meta">${new Date(a.created_at).toLocaleString()}</span>
+                </div>
+            `).join('') : '<p class="meta">Откликов пока нет</p>';
+        }
+
+        function connectWS() {
+            if (!token || !user) return;
+            if (ws) ws.close();
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${location.host}/ws?token=${token}`);
+            ws.onopen = () => {
+                document.getElementById('ws-status').textContent = 'Подключено';
+                ws.send(JSON.stringify({ type: 'ping' }));
+            };
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                const div = document.getElementById('messages');
+                div.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${escapeHtml(msg.message || JSON.stringify(msg))}</div>`;
+                div.scrollTop = div.scrollHeight;
+            };
+            ws.onclose = () => {
+                document.getElementById('ws-status').textContent = 'Отключено';
+            };
+        }
+
+        if (token) loadMe();
+    </script>
+</body>
+</html>
